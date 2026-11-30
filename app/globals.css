@@ -2063,32 +2063,6 @@ html, body {
   transition: all 0.25s ease;
 }
 
-.player-circle-trigger {
-  width: 100%;
-  color: inherit;
-  font: inherit;
-  appearance: none;
-}
-
-.player-circle-trigger:disabled {
-  opacity: 1;
-}
-
-.player-circle-trigger.item-can-open-question {
-  cursor: pointer;
-}
-
-.player-circle-trigger.item-can-open-question:hover {
-  background: #28190b;
-  border-color: var(--gold-primary);
-  box-shadow: 0 0 24px rgba(242, 186, 76, 0.3);
-  transform: translateY(-3px);
-}
-
-.player-circle-trigger.item-can-open-question:active {
-  transform: translateY(-1px);
-}
-
 .player-circle-item.item-active-turn {
   background: #1e1208;
   border-color: var(--gold-accent);
@@ -2250,88 +2224,55 @@ html, body {
   text-align: center;
 }
 
-.player-turn-action {
-  min-height: 1em;
-  margin-top: 9px;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  line-height: 1.35;
-  text-align: center;
-}
-
-.item-active-turn .player-turn-action {
-  color: var(--gold-light);
-  font-weight: 700;
-}
-
-/* ==========================================================================
-   MAIN GAME ACTIONS (2 Botones: Pregunta & Robar)
-   ========================================================================== */
-.main-game-actions-panel {
-  background: #140c06;
-  border: 1px solid var(--border-copper);
-  border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 24px;
-}
-
-.action-hint-banner {
-  margin-bottom: 16px;
-  font-size: 0.88rem;
-  color: var(--text-dim);
-}
-
-.hint-highlight {
-  color: var(--gold-light);
-  font-weight: 600;
-}
-
-.two-buttons-grid {
+.player-turn-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
 }
 
-@media (max-width: 520px) {
-  .two-buttons-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.game-big-btn {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px 20px;
-  border-radius: 14px;
-  cursor: pointer;
+.player-turn-choice {
+  min-width: 0;
+  padding: 8px 4px;
   border: 1px solid var(--border-copper);
-  font-family: inherit;
-  transition: all 0.25s ease;
-  text-align: left;
+  border-radius: 8px;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
-.btn-pregunta {
-  background: linear-gradient(135deg, #24160a 0%, #170d05 100%);
+.player-choice-respond {
+  background: #281b0d;
+  border-color: var(--gold-accent);
 }
 
-.question-tile-instruction {
-  cursor: default;
+.player-choice-steal {
+  background: #28120d;
+  border-color: #9c4332;
 }
 
-.btn-robar {
-  background: linear-gradient(135deg, #2a110a 0%, #180804 100%);
-}
-
-.btn-active-glow.btn-pregunta {
+.player-turn-choice:not(:disabled):hover {
+  transform: translateY(-1px);
   border-color: var(--gold-primary);
-  box-shadow: 0 0 20px rgba(242, 186, 76, 0.3);
 }
 
-.btn-active-glow.btn-pregunta:hover {
-  background: linear-gradient(135deg, #35200f 0%, #201207 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 0 30px rgba(242, 186, 76, 0.5);
+.player-turn-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.player-turn-status {
+  grid-column: 1 / -1;
+  padding: 8px 4px;
+  border: 1px solid var(--border-copper);
+  border-radius: 8px;
+  color: var(--gold-light);
+  font-size: 0.72rem;
+  text-align: center;
 }
 
 button:focus-visible,
@@ -2431,53 +2372,6 @@ input:focus-visible {
   .login-card {
     border-radius: 14px;
   }
-}
-
-.btn-active-glow.btn-robar {
-  border-color: #ef4444;
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
-}
-
-.btn-active-glow.btn-robar:hover {
-  background: linear-gradient(135deg, #3b160e 0%, #240a05 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
-}
-
-.btn-muted {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.btn-icon-circle {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.6rem;
-  background: #110904;
-  border: 1px solid var(--border-copper);
-  flex-shrink: 0;
-}
-
-.btn-label-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.btn-action-name {
-  font-family: 'Cinzel', serif;
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--text-main);
-  letter-spacing: 0.5px;
-}
-
-.btn-action-sub {
-  font-size: 0.76rem;
-  color: var(--text-dim);
 }
 
 /* ==========================================================================
@@ -2767,84 +2661,12 @@ input:focus-visible {
   }
 }
 
-/* ==========================================================================
-   STEAL DIALOG (Paso o Estoy Seguro)
-   ========================================================================== */
-.steal-confirm-dialog {
-  width: 100%;
-  max-width: 440px;
-  background: var(--bg-card);
-  border: 2px solid #ef4444;
-  border-radius: 18px;
-  padding: 32px 26px;
-  text-align: center;
-  box-shadow: 0 0 35px rgba(239, 68, 68, 0.35);
-}
-
-.steal-dialog-icon {
-  font-size: 3.5rem;
-  margin-bottom: 12px;
-}
-
-.steal-dialog-title {
-  font-family: 'Cinzel', serif;
-  font-size: 1.4rem;
-  color: #fca5a5;
-  margin-bottom: 10px;
-}
-
-.steal-dialog-desc {
-  color: var(--text-dim);
-  font-size: 0.9rem;
-  line-height: 1.4;
-  margin-bottom: 24px;
-}
-
-.steal-dialog-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.btn-step-pass {
-  background: #1a1007;
-  border: 1px solid var(--border-copper);
-  color: var(--text-dim);
-  padding: 13px 18px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-step-pass:hover {
-  border-color: var(--gold-accent);
-  color: var(--text-main);
-}
-
-.btn-step-sure {
-  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-  border: none;
-  color: #fff;
-  padding: 13px 18px;
-  border-radius: 10px;
-  font-weight: 800;
-  font-family: inherit;
-  cursor: pointer;
-  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4);
-  transition: all 0.2s;
-}
-
-.btn-step-sure:hover {
-  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
-  transform: translateY(-1px);
-}
-
 /* Victim Picker */
 .victim-picker-dialog {
   width: 100%;
   max-width: 520px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   background: var(--bg-card);
   border: 2px solid var(--gold-accent);
   border-radius: 18px;
@@ -2881,10 +2703,6 @@ input:focus-visible {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.victim-no-cards {
-  opacity: 0.5;
 }
 
 .victim-name {

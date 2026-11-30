@@ -193,6 +193,18 @@ export async function POST(request) {
           return NextResponse.json({ error: "Ya hay una opción en curso en la sala" }, { status: 409 });
         }
 
+        const hasStealableCards = players.some(
+          (player) =>
+            String(player.usuario_id) !== String(userId) &&
+            ACERTIJO_TYPES.some((tipo) => (player.cartas?.[tipo] || 0) > 0)
+        );
+        if (!hasStealableCards) {
+          return NextResponse.json(
+            { error: "Ningún rival tiene cartas disponibles para robar" },
+            { status: 409 }
+          );
+        }
+
         sala.alerta_robo = {
           activo: true,
           ladronId: userId,
@@ -203,21 +215,12 @@ export async function POST(request) {
         return NextResponse.json({ ok: true, alertaRobo: sala.alerta_robo });
       }
 
-      // ----------------------------------------------------------------------
-      // 4. CANCELAR ROBO ("Paso")
-      // ----------------------------------------------------------------------
-      if (action === "PASAR_TURNO") {
-        if (sala.estado !== "jugando" || String(sala.turno_actual) !== String(userId)) {
-          return NextResponse.json({ error: "No es tu turno" }, { status: 403 });
-        }
-        if (sala.pregunta_activa || sala.alerta_robo?.activo) {
-          return NextResponse.json({ error: "Termina la opción actual antes de pasar turno" }, { status: 409 });
-        }
-        sala.turno_actual = getNextPlayerId(players, userId);
-        return NextResponse.json({ ok: true, siguienteTurno: sala.turno_actual });
-      }
-
       if (action === "CANCELAR_ROBO") {
+        if (!sala.alerta_robo?.activo ||
+            String(sala.alerta_robo.ladronId) !== String(userId) ||
+            String(sala.turno_actual) !== String(userId)) {
+          return NextResponse.json({ error: "No tienes un robo pendiente en tu turno" }, { status: 409 });
+        }
         sala.alerta_robo = null;
         return NextResponse.json({ ok: true });
       }
@@ -226,12 +229,19 @@ export async function POST(request) {
       // 5. EJECUTAR ROBO ("Estoy seguro")
       // ----------------------------------------------------------------------
       if (action === "EJECUTAR_ROBO") {
-        const { victimaId, tipoAcertijo } = data; // e.g. "email_...", "sol" | "rio" | "montana"
+        const { victimaId, tipoAcertijo } = data;
         if (!victimaId) {
           return NextResponse.json({ error: "Debes elegir a un jugador para robarle" }, { status: 400 });
         }
+        if (String(victimaId) === String(userId)) {
+          return NextResponse.json({ error: "No puedes robarte a ti mismo" }, { status: 400 });
+        }
+        if (!ACERTIJO_TYPES.includes(tipoAcertijo)) {
+          return NextResponse.json({ error: "Elige una carta válida para robar" }, { status: 400 });
+        }
 
-        if (!sala.alerta_robo?.activo ||
+        if (sala.estado !== "jugando" ||
+            !sala.alerta_robo?.activo ||
             String(sala.alerta_robo.ladronId) !== String(userId) ||
             String(sala.turno_actual) !== String(userId)) {
           return NextResponse.json({ error: "No tienes un robo pendiente en tu turno" }, { status: 409 });
@@ -245,24 +255,15 @@ export async function POST(request) {
         if (!victimaRecord.cartas) victimaRecord.cartas = { sol: 0, rio: 0, montana: 0 };
         if (!currentPlayerRecord.cartas) currentPlayerRecord.cartas = { sol: 0, rio: 0, montana: 0 };
 
-        // Determine which card to steal
-        let cartaARobar = tipoAcertijo;
-        if (!cartaARobar || !victimaRecord.cartas[cartaARobar] || victimaRecord.cartas[cartaARobar] <= 0) {
-          // steal any card the victim has
-          const available = ["sol", "rio", "montana"].filter(k => victimaRecord.cartas[k] > 0);
-          if (available.length === 0) {
-            sala.alerta_robo = null;
-            return NextResponse.json({ error: "El jugador no tiene cartas para robar" }, { status: 400 });
-          }
-          cartaARobar = available[0];
+        if ((victimaRecord.cartas[tipoAcertijo] || 0) <= 0) {
+          return NextResponse.json({ error: "Ese jugador ya no tiene esa carta disponible" }, { status: 409 });
         }
 
         // Transfer card
-        victimaRecord.cartas[cartaARobar] = Math.max(0, victimaRecord.cartas[cartaARobar] - 1);
-        currentPlayerRecord.cartas[cartaARobar] = (currentPlayerRecord.cartas[cartaARobar] || 0) + 1;
+        victimaRecord.cartas[tipoAcertijo] = Math.max(0, victimaRecord.cartas[tipoAcertijo] - 1);
+        currentPlayerRecord.cartas[tipoAcertijo] = (currentPlayerRecord.cartas[tipoAcertijo] || 0) + 1;
 
-        const victimaObj = memoryStore.usuarios.find(u => u.id_usuario === victimaId);
-        const victimaNombre = victimaObj ? victimaObj.nombre : "un jugador";
+        const victimaNombre = victimaRecord.nombre || "un jugador";
 
         // Check victory
         const gano = tieneTriadaGanadora(currentPlayerRecord.cartas);
@@ -277,7 +278,7 @@ export async function POST(request) {
           activo: false,
           ladronId: userId,
           ladronNombre: userName,
-          mensaje: `${userName} le robó una carta de ${cartaARobar.toUpperCase()} a ${victimaNombre}!`,
+          mensaje: `${userName} le robó una carta de ${tipoAcertijo.toUpperCase()} a ${victimaNombre}!`,
         };
 
         // Advance turn
@@ -288,7 +289,7 @@ export async function POST(request) {
         return NextResponse.json({
           ok: true,
           gano,
-          cartaRobada: cartaARobar,
+          cartaRobada: tipoAcertijo,
           cartas: currentPlayerRecord.cartas,
           siguienteTurno: sala.turno_actual,
           ganador: sala.ganador,

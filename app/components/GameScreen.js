@@ -31,11 +31,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   const [answerCorrect, setAnswerCorrect] = useState(false);
   const [showQuestionCardPicker, setShowQuestionCardPicker] = useState(false);
 
-  // Steal confirmation modal for the player attempting to steal
-  const [showStealConfirm, setShowStealConfirm] = useState(false);
   const [showVictimPicker, setShowVictimPicker] = useState(false);
-  const [selectedVictimId, setSelectedVictimId] = useState(null);
-  const [selectedCardType, setSelectedCardType] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Global game over state
@@ -181,6 +177,9 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
     roomState.alertaRobo && roomState.alertaRobo.activo && String(roomState.alertaRobo.ladronId) !== String(user.id)
       ? roomState.alertaRobo
       : null;
+  const ownStealInProgress =
+    roomState.alertaRobo?.activo &&
+    String(roomState.alertaRobo.ladronId) === String(user.id);
 
   // --------------------------------------------------------------------------
   // ACTION 1: PREGUNTA
@@ -307,8 +306,12 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
     if (winner) return;
 
     // Check if any other player has at least 1 card to steal
+    if (turnActionLocked || actionLoading || myQuestion || showQuestionCardPicker) return;
+
     const otherPlayersWithCards = players.filter(
-      (p) => p.id !== user.id && p.cartas && (p.cartas.sol > 0 || p.cartas.rio > 0 || p.cartas.montana > 0)
+      (player) =>
+        String(player.id) !== String(user.id) &&
+        Object.values(player.cartas || {}).some((quantity) => quantity > 0)
     );
 
     if (otherPlayersWithCards.length === 0) {
@@ -316,7 +319,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       return;
     }
 
-    // Trigger alert to other players and open confirmation for thief
+    setActionLoading(true);
     try {
       const res = await fetch("/api/rooms/action", {
         method: "POST",
@@ -329,25 +332,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo iniciar el robo");
-      setShowStealConfirm(true);
-      fetchGameState();
-    } catch (e) {
-      showToast(e.message);
-    }
-  }
-
-  async function handlePassTurn() {
-    if (!isMyTurn || turnActionLocked || winner) return;
-    setActionLoading(true);
-    try {
-      const res = await fetch("/api/rooms/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ salaId: sala.id, userId: user.id, action: "PASAR_TURNO" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      showToast("Turno pasado al siguiente jugador.");
+      setShowVictimPicker(true);
       fetchGameState();
     } catch (e) {
       showToast(e.message);
@@ -357,10 +342,9 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   }
 
   async function handleCancelSteal() {
-    setShowStealConfirm(false);
-    setShowVictimPicker(false);
+    setActionLoading(true);
     try {
-      await fetch("/api/rooms/action", {
+      const res = await fetch("/api/rooms/action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -369,15 +353,16 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           action: "CANCELAR_ROBO",
         }),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo cancelar el robo");
+      setShowVictimPicker(false);
+      setRoomState((current) => ({ ...current, alertaRobo: null }));
       fetchGameState();
     } catch (e) {
-      console.error(e);
+      showToast(e.message);
+    } finally {
+      setActionLoading(false);
     }
-  }
-
-  function handleConfirmSteal() {
-    setShowStealConfirm(false);
-    setShowVictimPicker(true);
   }
 
   async function handleExecuteSteal(victimaId, tipoCarta) {
@@ -400,8 +385,6 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       if (!res.ok) throw new Error(data.error);
 
       setShowVictimPicker(false);
-      setSelectedVictimId(null);
-      setSelectedCardType(null);
 
       if (data.gano) {
         setWinner(data.ganador);
@@ -409,6 +392,10 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       } else {
         showToast(`🦹 ¡Le has robado con éxito la carta ${data.cartaRobada?.toUpperCase()}!`);
       }
+      setRoomState((current) => ({
+        ...current,
+        alertaRobo: { ...current.alertaRobo, activo: false },
+      }));
       fetchGameState();
     } catch (e) {
       showToast(e.message);
@@ -442,7 +429,6 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       setFeedbackMsg("");
       setAnswerCorrect(false);
       setShowQuestionCardPicker(false);
-      setShowStealConfirm(false);
       setShowVictimPicker(false);
       setPhase("banner");
       setBannerSecondsLeft(5);
@@ -478,7 +464,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           <h2 className="banner-alert-title">¡ATENCIÓN EXPLORADORES!</h2>
           <div className="banner-message-box">
             <p className="banner-main-text">
-              "Cuando sea tu turno, toca tu recuadro para responder la pregunta"
+              "Cuando sea tu turno, elige responder o robar desde tu recuadro"
             </p>
           </div>
           <p className="banner-timer-note">
@@ -522,6 +508,18 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   const myCards =
     players.find((player) => String(player.id) === String(user.id))?.cartas ||
     { sol: 0, rio: 0, montana: 0 };
+  const stealablePlayers = players.filter(
+    (player) =>
+      String(player.id) !== String(user.id) &&
+      Object.values(player.cartas || {}).some((quantity) => quantity > 0)
+  );
+  const canChooseTurnAction =
+    isMyTurn &&
+    !turnActionLocked &&
+    !actionLoading &&
+    !myQuestion &&
+    !showQuestionCardPicker &&
+    !winner;
 
   return (
     <div className="screen-wrapper fade-in">
@@ -626,7 +624,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           </div>
         )}
 
-        {/* ALL PLAYERS DISPLAY (Circles with name on top, cards below) */}
+        {/* All players and the active player's turn actions */}
         <div className="players-horizontal-roster">
           {players.map((p) => {
             const isTurn = String(roomState.turnoActual) === String(p.id);
@@ -635,44 +633,10 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
             const firstName = rawName.split(" ")[0];
             const displayPhoto = (isMe && user.picture) ? user.picture : p.foto;
             const cartas = p.cartas || { sol: 0, rio: 0, montana: 0 };
-            const canOpenQuestion =
-              isMe &&
-              isTurn &&
-              !turnActionLocked &&
-              !actionLoading &&
-              !myQuestion &&
-              !showQuestionCardPicker &&
-              !winner;
-            const questionInProgress =
-              roomState.preguntaActiva &&
-              String(roomState.preguntaActiva.jugadorId) === String(p.id);
-            let cardActionLabel;
-            if (isMe) {
-              if (canOpenQuestion) {
-                cardActionLabel = "Tu casilla: toca y elige una ficha";
-              } else if (showQuestionCardPicker) {
-                cardActionLabel = "Elige la ficha para tu pregunta";
-              } else if (myQuestion || questionInProgress) {
-                cardActionLabel = "Tu pregunta está en curso";
-              } else if (turnActionLocked) {
-                cardActionLabel = "Espera a que termine la acción";
-              } else {
-                cardActionLabel = "Espera tu turno";
-              }
-            } else if (questionInProgress) {
-              cardActionLabel = "Respondiendo pregunta";
-            } else {
-              cardActionLabel = isTurn ? "Turno actual" : "Esperando turno";
-            }
-
             return (
-              <button
+              <div
                 key={p.id}
-                type="button"
-                className={`player-circle-item player-circle-trigger ${isTurn ? "item-active-turn" : ""} ${isMe ? "item-is-me" : ""} ${canOpenQuestion ? "item-can-open-question" : ""}`}
-                onClick={isMe ? handlePressPregunta : undefined}
-                disabled={!canOpenQuestion}
-                aria-label={isMe ? cardActionLabel : `${rawName}: ${cardActionLabel}`}
+                className={`player-circle-item ${isTurn ? "item-active-turn" : ""} ${isMe ? "item-is-me" : ""}`}
               >
                 <span className="player-roster-heading">
                   <span className="player-roster-name" title={rawName}>{firstName}</span>
@@ -726,70 +690,45 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                     ? "¡Tríada completa! 🏆"
                     : `${(cartas.sol > 0 ? 1 : 0) + (cartas.rio > 0 ? 1 : 0) + (cartas.montana > 0 ? 1 : 0)} / 3 tipos`}
                 </span>
-                <span className="player-turn-action">
-                  {canOpenQuestion && <span aria-hidden="true">📜 </span>}
-                  {cardActionLabel}
-                </span>
-              </button>
+                {isMe && isTurn && !winner && (
+                  <div className="player-turn-actions">
+                    {canChooseTurnAction ? (
+                      <>
+                        <button
+                          type="button"
+                          className="player-turn-choice player-choice-respond"
+                          onClick={handlePressPregunta}
+                          disabled={actionLoading}
+                        >
+                          Responder
+                        </button>
+                        <button
+                          type="button"
+                          className="player-turn-choice player-choice-steal"
+                          onClick={handlePressRobar}
+                          disabled={actionLoading || stealablePlayers.length === 0}
+                          title={stealablePlayers.length === 0 ? "Ningún rival tiene cartas para robar" : undefined}
+                        >
+                          Robar
+                        </button>
+                      </>
+                    ) : (
+                      <span className="player-turn-status">
+                        {myQuestion || ownQuestionInProgress
+                          ? "Pregunta en curso"
+                          : ownStealInProgress
+                            ? "Elige rival y ficha"
+                            : showQuestionCardPicker
+                              ? "Elige una ficha"
+                              : "Acción en curso"}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
-
-        {/* MAIN GAME ACTIONS (Pregunta y Robar) */}
-        {!winner && (
-          <div className="main-game-actions-panel">
-            <div className="action-hint-banner">
-              {isMyTurn ? (
-                myQuestion || ownQuestionInProgress ? (
-                  <span className="hint-highlight">📜 Tu pregunta está abierta. Solo tú puedes elegir una respuesta.</span>
-                ) : turnActionLocked ? (
-                  <span>Termina la acción actual antes de abrir otra.</span>
-                ) : (
-                  <span className="hint-highlight">
-                    🎯 Toca tu recuadro, elige Sol, Río o Montaña y responde la pregunta.
-                  </span>
-                )
-              ) : (
-                <span>Solo quien tiene el turno puede tocar su recuadro y responder. Espera al tuyo.</span>
-              )}
-            </div>
-
-            <div className="two-buttons-grid">
-              <div
-                className={`game-big-btn btn-pregunta question-tile-instruction ${isMyTurn && !turnActionLocked ? "btn-active-glow" : "btn-muted"}`}
-                role="status"
-                aria-live="polite"
-              >
-                <div className="btn-icon-circle">📜</div>
-                <div className="btn-label-group">
-                  <span className="btn-action-name">Casilla de acertijo</span>
-                  <span className="btn-action-sub">
-                    {isMyTurn
-                      ? myQuestion || ownQuestionInProgress
-                        ? "Tu pregunta está abierta en pantalla"
-                        : "Elige Sol, Río o Montaña antes de responder"
-                      : "Se activa al llegar tu turno"}
-                  </span>
-                </div>
-              </div>
-
-              {/* BUTTON 2: ROBAR */}
-              <button
-                type="button"
-                className={`game-big-btn btn-robar ${isMyTurn && !turnActionLocked ? "btn-active-glow" : "btn-muted"}`}
-                onClick={handlePressRobar}
-                disabled={!isMyTurn || turnActionLocked || actionLoading || !!myQuestion || !!winner}
-              >
-                <div className="btn-icon-circle">🦹</div>
-                <div className="btn-label-group">
-                  <span className="btn-action-name">Robar</span>
-                  <span className="btn-action-sub">Róbale una carta a un rival</span>
-                </div>
-              </button>
-            </div>
-            <button type="button" className="secondary-back-btn" onClick={handlePassTurn} disabled={!isMyTurn || turnActionLocked || actionLoading || !!winner} style={{ marginTop: "14px" }}>Pasar turno</button>
-          </div>
-        )}
 
         {/* Elegir la ficha antes de generar la pregunta */}
         {showQuestionCardPicker && !myQuestion && (
@@ -878,105 +817,70 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           </div>
         )}
 
-        {/* MODAL 2: CONFIRMACIÓN DE ROBO (Paso o Estoy seguro) */}
-        {showStealConfirm && (
-          <div className="modal-backdrop fade-in">
-            <div className="steal-confirm-dialog">
-              <div className="steal-dialog-icon">🦹</div>
-              <h2 className="steal-dialog-title">¿Seguro que quiere robar?</h2>
-              <p className="steal-dialog-desc">
-                Se notificará a todos en la sala que vas a realizar un robo de carta acertijo.
-              </p>
-
-              <div className="steal-dialog-buttons">
-                <button
-                  type="button"
-                  className="btn-step-pass"
-                  onClick={handleCancelSteal}
-                >
-                  Paso (Cancelar)
-                </button>
-                <button
-                  type="button"
-                  className="btn-step-sure"
-                  onClick={handleConfirmSteal}
-                >
-                  Estoy seguro
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MODAL 3: ELEGIR A QUÉ JUGADOR Y QUÉ CARTA ROBAR */}
-        {showVictimPicker && (
+        {/* Elegir directamente a quién y qué carta robar */}
+        {(showVictimPicker || ownStealInProgress) && !winner && (
           <div className="modal-backdrop fade-in">
             <div className="victim-picker-dialog">
               <h2 className="victim-picker-title">Elige a qué jugador robar</h2>
               <p className="victim-picker-subtitle">
-                Puedes robar una carta de cualquier usuario que tenga al menos un acertijo:
+                Selecciona un rival y una de las cartas que tiene:
               </p>
 
               <div className="victim-list">
-                {players
-                  .filter((p) => p.id !== user.id)
-                  .map((p) => {
+                {stealablePlayers.length === 0 ? (
+                  <p className="no-cards-tag">Ningún rival tiene cartas disponibles para robar.</p>
+                ) : (
+                  stealablePlayers.map((p) => {
                     const cartas = p.cartas || { sol: 0, rio: 0, montana: 0 };
-                    const hasCards = cartas.sol > 0 || cartas.rio > 0 || cartas.montana > 0;
 
                     return (
-                      <div
-                        key={p.id}
-                        className={`victim-item-card ${!hasCards ? "victim-no-cards" : ""}`}
-                      >
+                      <div key={p.id} className="victim-item-card">
                         <div className="victim-item-info">
                           <span className="victim-name">{p.nombre}</span>
                           <span className="victim-cards-count">
-                            {hasCards
-                              ? `Tiene: ${cartas.sol > 0 ? `☀️ Sol(${cartas.sol}) ` : ""}${cartas.rio > 0 ? `🌊 Río(${cartas.rio}) ` : ""}${cartas.montana > 0 ? `⛰️ Montaña(${cartas.montana})` : ""}`
-                              : "No tiene cartas"}
+                            {`Tiene: ${cartas.sol > 0 ? `☀️ Sol (${cartas.sol}) ` : ""}${cartas.rio > 0 ? `🌊 Río (${cartas.rio}) ` : ""}${cartas.montana > 0 ? `⛰️ Montaña (${cartas.montana})` : ""}`}
                           </span>
                         </div>
 
-                        {hasCards ? (
-                          <div className="victim-card-options">
-                            {cartas.sol > 0 && (
-                              <button
-                                type="button"
-                                className="steal-card-btn"
-                                onClick={() => handleExecuteSteal(p.id, "sol")}
-                                disabled={actionLoading}
-                              >
-                                Robar ☀️ Sol
-                              </button>
-                            )}
-                            {cartas.rio > 0 && (
-                              <button
-                                type="button"
-                                className="steal-card-btn"
-                                onClick={() => handleExecuteSteal(p.id, "rio")}
-                                disabled={actionLoading}
-                              >
-                                Robar 🌊 Río
-                              </button>
-                            )}
-                            {cartas.montana > 0 && (
-                              <button
-                                type="button"
-                                className="steal-card-btn"
-                                onClick={() => handleExecuteSteal(p.id, "montana")}
-                                disabled={actionLoading}
-                              >
-                                Robar ⛰️ Montaña
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="no-cards-tag">Sin cartas</span>
-                        )}
+                        <div className="victim-card-options">
+                          {cartas.sol > 0 && (
+                            <button
+                              type="button"
+                              className="steal-card-btn"
+                              onClick={() => handleExecuteSteal(p.id, "sol")}
+                              disabled={actionLoading}
+                              aria-label={`Robar Sol a ${p.nombre}`}
+                            >
+                              Robar ☀️ Sol
+                            </button>
+                          )}
+                          {cartas.rio > 0 && (
+                            <button
+                              type="button"
+                              className="steal-card-btn"
+                              onClick={() => handleExecuteSteal(p.id, "rio")}
+                              disabled={actionLoading}
+                              aria-label={`Robar Río a ${p.nombre}`}
+                            >
+                              Robar 🌊 Río
+                            </button>
+                          )}
+                          {cartas.montana > 0 && (
+                            <button
+                              type="button"
+                              className="steal-card-btn"
+                              onClick={() => handleExecuteSteal(p.id, "montana")}
+                              disabled={actionLoading}
+                              aria-label={`Robar Montaña a ${p.nombre}`}
+                            >
+                              Robar ⛰️ Montaña
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
-                  })}
+                  })
+                )}
               </div>
 
               <div style={{ marginTop: "16px", textAlign: "center" }}>
@@ -984,6 +888,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                   type="button"
                   className="secondary-back-btn"
                   onClick={handleCancelSteal}
+                  disabled={actionLoading}
                 >
                   Cancelar robo
                 </button>
