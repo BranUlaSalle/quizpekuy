@@ -152,19 +152,22 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   }, [winner, onBackToMenu]);
 
   // Is it current user's turn?
-  const isMyTurn = roomState.turnoActual === user.id;
-  const isCreator = roomState.creadorId === user.id;
+  const isMyTurn = String(roomState.turnoActual) === String(user.id);
+  const isCreator = String(roomState.creadorId) === String(user.id);
   const turnActionLocked = !!roomState.preguntaActiva || !!roomState.alertaRobo?.activo;
+  const ownQuestionInProgress =
+    roomState.preguntaActiva &&
+    String(roomState.preguntaActiva.jugadorId) === String(user.id);
 
   // Active question from someone else
   const otherPlayerAnswering =
-    roomState.preguntaActiva && roomState.preguntaActiva.jugadorId !== user.id
+    roomState.preguntaActiva && String(roomState.preguntaActiva.jugadorId) !== String(user.id)
       ? roomState.preguntaActiva
       : null;
 
   // Global steal alert from someone else
   const stealAlertActive =
-    roomState.alertaRobo && roomState.alertaRobo.activo && roomState.alertaRobo.ladronId !== user.id
+    roomState.alertaRobo && roomState.alertaRobo.activo && String(roomState.alertaRobo.ladronId) !== String(user.id)
       ? roomState.alertaRobo
       : null;
 
@@ -176,7 +179,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       showToast("⏳ Espera tu turno. Solo puedes pedir pregunta cuando sea tu turno.");
       return;
     }
-    if (winner) return;
+    if (winner || turnActionLocked || actionLoading || myQuestion) return;
 
     setActionLoading(true);
     try {
@@ -434,9 +437,9 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   }
 
   // --------------------------------------------------------------------------
-  const startingPlayerIndex = players.findIndex((player) => player.id === roomState.turnoActual);
+  const startingPlayerIndex = players.findIndex((player) => String(player.id) === String(roomState.turnoActual));
   const turnOrder = roomState.ordenTurnos?.length
-    ? roomState.ordenTurnos.map((playerId) => players.find((player) => player.id === playerId)).filter(Boolean)
+    ? roomState.ordenTurnos.map((playerId) => players.find((player) => String(player.id) === String(playerId))).filter(Boolean)
     : startingPlayerIndex < 0
       ? players
       : [...players.slice(startingPlayerIndex), ...players.slice(0, startingPlayerIndex)];
@@ -455,7 +458,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           <h2 className="banner-alert-title">¡ATENCIÓN EXPLORADORES!</h2>
           <div className="banner-message-box">
             <p className="banner-main-text">
-              "Elija una opción solo cuando sea su turno"
+              "Cuando sea tu turno, toca tu recuadro para responder la pregunta"
             </p>
           </div>
           <p className="banner-timer-note">
@@ -481,7 +484,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           <div style={{ marginTop: "14px", display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
             {turnOrder.map((player, index) => (
               <span key={player.id} className="lobby-room-badge">
-                Turno {index + 1}: {player.id === user.id ? "Tú" : player.nombre}
+                Turno {index + 1}: {String(player.id) === String(user.id) ? "Tú" : player.nombre}
               </span>
             ))}
           </div>
@@ -494,7 +497,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   // --------------------------------------------------------------------------
   // RENDER: PHASE 3 (Main Game Board)
   // --------------------------------------------------------------------------
-  const currentTurnPlayer = players.find((p) => p.id === roomState.turnoActual);
+  const currentTurnPlayer = players.find((p) => String(p.id) === String(roomState.turnoActual));
   const currentTurnName = currentTurnPlayer ? currentTurnPlayer.nombre.split(" ")[0] : "Explorador";
 
   return (
@@ -603,17 +606,39 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
         {/* ALL PLAYERS DISPLAY (Circles with name on top, cards below) */}
         <div className="players-horizontal-roster">
           {players.map((p) => {
-            const isTurn = roomState.turnoActual === p.id;
-            const isMe = p.id === user.id;
+            const isTurn = String(roomState.turnoActual) === String(p.id);
+            const isMe = String(p.id) === String(user.id);
             const rawName = (isMe && user.name) ? user.name : (p.nombre || "Explorador");
             const firstName = rawName.split(" ")[0];
             const displayPhoto = (isMe && user.picture) ? user.picture : p.foto;
             const cartas = p.cartas || { sol: 0, rio: 0, montana: 0 };
+            const canOpenQuestion =
+              isMe && isTurn && !turnActionLocked && !actionLoading && !myQuestion && !winner;
+            const questionInProgress =
+              roomState.preguntaActiva &&
+              String(roomState.preguntaActiva.jugadorId) === String(p.id);
+            const cardActionLabel = isMe
+              ? canOpenQuestion
+                ? "Tu casilla: toca para abrir la pregunta"
+                : myQuestion || questionInProgress
+                  ? "Tu pregunta está en curso"
+                  : turnActionLocked
+                    ? "Espera a que termine la acción"
+                    : "Espera tu turno"
+              : questionInProgress
+                ? "Respondiendo pregunta"
+                : isTurn
+                  ? "Turno actual"
+                  : "Esperando turno";
 
             return (
-              <div
+              <button
                 key={p.id}
-                className={`player-circle-item ${isTurn ? "item-active-turn" : ""} ${isMe ? "item-is-me" : ""}`}
+                type="button"
+                className={`player-circle-item player-circle-trigger ${isTurn ? "item-active-turn" : ""} ${isMe ? "item-is-me" : ""} ${canOpenQuestion ? "item-can-open-question" : ""}`}
+                onClick={isMe ? handlePressPregunta : undefined}
+                disabled={!canOpenQuestion}
+                aria-label={isMe ? cardActionLabel : `${rawName}: ${cardActionLabel}`}
               >
                 {/* Player Name ON TOP of circle as requested */}
                 <span className="player-roster-name" title={rawName}>
@@ -666,7 +691,8 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                     ? "¡Tríada completa! 🏆"
                     : `${(cartas.sol > 0 ? 1 : 0) + (cartas.rio > 0 ? 1 : 0) + (cartas.montana > 0 ? 1 : 0)} / 3 tipos`}
                 </span>
-              </div>
+                <span className="player-turn-action">{cardActionLabel}</span>
+              </button>
             );
           })}
         </div>
@@ -676,28 +702,38 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           <div className="main-game-actions-panel">
             <div className="action-hint-banner">
               {isMyTurn ? (
-                <span className="hint-highlight">
-                  🎯 Es tu turno: ¡Pide una pregunta para ganar una carta o roba la carta de otro explorador!
-                </span>
+                myQuestion || ownQuestionInProgress ? (
+                  <span className="hint-highlight">📜 Tu pregunta está abierta. Solo tú puedes elegir una respuesta.</span>
+                ) : turnActionLocked ? (
+                  <span>Termina la acción actual antes de abrir otra.</span>
+                ) : (
+                  <span className="hint-highlight">
+                    🎯 Toca tu recuadro para abrir la pregunta o roba una carta de otro explorador.
+                  </span>
+                )
               ) : (
-                <span>Espera tu turno para seleccionar una opción.</span>
+                <span>Solo quien tiene el turno puede tocar su recuadro y responder. Espera al tuyo.</span>
               )}
             </div>
 
             <div className="two-buttons-grid">
-              {/* BUTTON 1: PREGUNTA */}
-              <button
-                type="button"
-                className={`game-big-btn btn-pregunta ${isMyTurn && !turnActionLocked ? "btn-active-glow" : "btn-muted"}`}
-                onClick={handlePressPregunta}
-                disabled={!isMyTurn || turnActionLocked || actionLoading || !!myQuestion || !!winner}
+              <div
+                className={`game-big-btn btn-pregunta question-tile-instruction ${isMyTurn && !turnActionLocked ? "btn-active-glow" : "btn-muted"}`}
+                role="status"
+                aria-live="polite"
               >
                 <div className="btn-icon-circle">📜</div>
                 <div className="btn-label-group">
-                  <span className="btn-action-name">Pregunta</span>
-                  <span className="btn-action-sub">Responde y gana un acertijo</span>
+                  <span className="btn-action-name">Casilla de acertijo</span>
+                  <span className="btn-action-sub">
+                    {isMyTurn
+                      ? myQuestion || ownQuestionInProgress
+                        ? "Tu pregunta está abierta en pantalla"
+                        : "Abre la pregunta tocando tu recuadro"
+                      : "Se activa al llegar tu turno"}
+                  </span>
                 </div>
-              </button>
+              </div>
 
               {/* BUTTON 2: ROBAR */}
               <button

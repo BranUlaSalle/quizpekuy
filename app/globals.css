@@ -2063,6 +2063,32 @@ html, body {
   transition: all 0.25s ease;
 }
 
+.player-circle-trigger {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+}
+
+.player-circle-trigger:disabled {
+  opacity: 1;
+}
+
+.player-circle-trigger.item-can-open-question {
+  cursor: pointer;
+}
+
+.player-circle-trigger.item-can-open-question:hover {
+  background: #28190b;
+  border-color: var(--gold-primary);
+  box-shadow: 0 0 24px rgba(242, 186, 76, 0.3);
+  transform: translateY(-3px);
+}
+
+.player-circle-trigger.item-can-open-question:active {
+  transform: translateY(-1px);
+}
+
 .player-circle-item.item-active-turn {
   background: #1e1208;
   border-color: var(--gold-accent);
@@ -2196,6 +2222,19 @@ html, body {
   color: var(--text-dim);
 }
 
+.player-turn-action {
+  min-height: 1em;
+  margin-top: 9px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.item-active-turn .player-turn-action {
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
 /* ==========================================================================
    MAIN GAME ACTIONS (2 Botones: Pregunta & Robar)
    ========================================================================== */
@@ -2245,6 +2284,10 @@ html, body {
 
 .btn-pregunta {
   background: linear-gradient(135deg, #24160a 0%, #170d05 100%);
+}
+
+.question-tile-instruction {
+  cursor: default;
 }
 
 .btn-robar {
