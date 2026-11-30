@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query, isUsingMemory, memoryStore, obtenerPreguntasPorCategoria } from "../../../lib/db";
 
+const ACERTIJO_TYPES = ["sol", "rio", "montana"];
+
 // Checks victory condition: player must have 1 sol, 1 rio and 1 montana
 function tieneTriadaGanadora(cartas) {
   if (!cartas) return false;
@@ -59,6 +61,11 @@ export async function POST(request) {
           return NextResponse.json({ error: "Ya hay una opción en curso en la sala" }, { status: 409 });
         }
 
+        const { tipoAcertijo } = data;
+        if (!ACERTIJO_TYPES.includes(tipoAcertijo)) {
+          return NextResponse.json({ error: "Elige Sol, Río o Montaña antes de pedir la pregunta" }, { status: 400 });
+        }
+
         // Get questions for this room
         const roomQs = memoryStore.preguntas.filter(q => q.sala_id === sala.id);
         const idx = (sala.indice_pregunta || 0) % (roomQs.length || 1);
@@ -80,8 +87,7 @@ export async function POST(request) {
           texto: q.texto,
           alternativas: [q.alternativa_a, q.alternativa_b, q.alternativa_c, q.alternativa_d],
           correcta: q.respuesta_correcta || "B",
-          respondida: false,
-          esperandoAcertijo: false,
+          tipoAcertijo,
         };
 
         // Return alternatives ONLY to the player who asked
@@ -91,6 +97,7 @@ export async function POST(request) {
             numero: sala.pregunta_activa.numero,
             texto: sala.pregunta_activa.texto,
             alternativas: sala.pregunta_activa.alternativas,
+            tipoAcertijo: sala.pregunta_activa.tipoAcertijo,
           },
         });
       }
@@ -101,9 +108,13 @@ export async function POST(request) {
       if (action === "RESPONDER_PREGUNTA") {
         if (!sala.pregunta_activa ||
             String(sala.pregunta_activa.jugadorId) !== String(userId) ||
-            sala.pregunta_activa.respondida ||
             String(sala.turno_actual) !== String(userId)) {
           return NextResponse.json({ error: "No hay una pregunta activa para ti" }, { status: 400 });
+        }
+
+        const tipoAcertijo = sala.pregunta_activa.tipoAcertijo;
+        if (!ACERTIJO_TYPES.includes(tipoAcertijo)) {
+          return NextResponse.json({ error: "La pregunta no tiene una ficha asignada" }, { status: 409 });
         }
 
         const { alternativaSeleccionada } = data; // e.g., 'A', 'B', 'C', 'D' o index 0..3
@@ -124,14 +135,33 @@ export async function POST(request) {
           if (mapLetters[alternativaSeleccionada] === correctLetter) isCorrect = true;
         }
 
-        sala.pregunta_activa.respondida = true;
-
         if (isCorrect) {
-          sala.pregunta_activa.esperandoAcertijo = true;
+          if (!currentPlayerRecord.cartas) {
+            currentPlayerRecord.cartas = { sol: 0, rio: 0, montana: 0 };
+          }
+          currentPlayerRecord.cartas[tipoAcertijo] =
+            (currentPlayerRecord.cartas[tipoAcertijo] || 0) + 1;
+
+          const gano = tieneTriadaGanadora(currentPlayerRecord.cartas);
+          if (gano) {
+            sala.ganador = { id: userId, nombre: userName };
+            sala.estado = "terminada";
+            sala.tiempo_fin = Date.now() + 30000;
+          }
+
+          sala.pregunta_activa = null;
+          if (!gano) {
+            sala.turno_actual = getNextPlayerId(players, userId);
+          }
+
           return NextResponse.json({
             ok: true,
             correcto: true,
-            mensaje: "¡Respuesta correcta! Elige tu carta acertijo (Sol, Río o Montaña).",
+            tipoAcertijo,
+            cartas: currentPlayerRecord.cartas,
+            gano,
+            ganador: sala.ganador,
+            siguienteTurno: sala.turno_actual,
           });
         } else {
           // Incorrect: advance turn to next player
@@ -148,52 +178,7 @@ export async function POST(request) {
       }
 
       // ----------------------------------------------------------------------
-      // 3. ELEGIR ACERTIJO (Sol, Río, Montaña)
-      // ----------------------------------------------------------------------
-      if (action === "ELEGIR_ACERTIJO") {
-        const { tipoAcertijo } = data; // "sol" | "rio" | "montana"
-        if (!tipoAcertijo || !["sol", "rio", "montana"].includes(tipoAcertijo)) {
-          return NextResponse.json({ error: "Tipo de acertijo inválido" }, { status: 400 });
-        }
-        if (!sala.pregunta_activa ||
-            String(sala.pregunta_activa.jugadorId) !== String(userId) ||
-            !sala.pregunta_activa.esperandoAcertijo ||
-            String(sala.turno_actual) !== String(userId)) {
-          return NextResponse.json({ error: "No tienes una respuesta correcta pendiente de elegir carta" }, { status: 409 });
-        }
-
-        if (!currentPlayerRecord.cartas) {
-          currentPlayerRecord.cartas = { sol: 0, rio: 0, montana: 0 };
-        }
-
-        currentPlayerRecord.cartas[tipoAcertijo] = (currentPlayerRecord.cartas[tipoAcertijo] || 0) + 1;
-
-        // Check victory condition: must have at least 1 sol, 1 rio, and 1 montana
-        const gano = tieneTriadaGanadora(currentPlayerRecord.cartas);
-
-        if (gano) {
-          sala.ganador = { id: userId, nombre: userName };
-          sala.estado = 'terminada';
-          sala.tiempo_fin = Date.now() + 30000; // 30 seconds
-        }
-
-        // Clear active question and advance turn
-        sala.pregunta_activa = null;
-        if (!gano) {
-          sala.turno_actual = getNextPlayerId(players, userId);
-        }
-
-        return NextResponse.json({
-          ok: true,
-          gano,
-          cartas: currentPlayerRecord.cartas,
-          ganador: sala.ganador,
-          siguienteTurno: sala.turno_actual,
-        });
-      }
-
-      // ----------------------------------------------------------------------
-      // 4. ALERTA ROBAR
+      // 3. ALERTA ROBAR
       // ----------------------------------------------------------------------
       if (action === "ALERTA_ROBAR") {
         if (sala.estado !== "jugando") {
@@ -219,7 +204,7 @@ export async function POST(request) {
       }
 
       // ----------------------------------------------------------------------
-      // 5. CANCELAR ROBO ("Paso")
+      // 4. CANCELAR ROBO ("Paso")
       // ----------------------------------------------------------------------
       if (action === "PASAR_TURNO") {
         if (sala.estado !== "jugando" || String(sala.turno_actual) !== String(userId)) {
@@ -238,7 +223,7 @@ export async function POST(request) {
       }
 
       // ----------------------------------------------------------------------
-      // 6. EJECUTAR ROBO ("Estoy seguro")
+      // 5. EJECUTAR ROBO ("Estoy seguro")
       // ----------------------------------------------------------------------
       if (action === "EJECUTAR_ROBO") {
         const { victimaId, tipoAcertijo } = data; // e.g. "email_...", "sol" | "rio" | "montana"
@@ -311,7 +296,7 @@ export async function POST(request) {
       }
 
       // ----------------------------------------------------------------------
-      // 7. REVANCHA (Solo creador)
+      // 6. REVANCHA (Solo creador)
       // ----------------------------------------------------------------------
       if (action === "REVANCHA") {
         if (sala.creador_id !== userId) {

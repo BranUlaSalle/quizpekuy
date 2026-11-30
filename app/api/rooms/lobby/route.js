@@ -43,8 +43,6 @@ export async function GET(request) {
           jugadorNombre: sala.pregunta_activa.jugadorNombre,
           numero: sala.pregunta_activa.numero,
           texto: sala.pregunta_activa.texto,
-          respondida: sala.pregunta_activa.respondida,
-          esperandoAcertijo: sala.pregunta_activa.esperandoAcertijo,
         };
       }
 

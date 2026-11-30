@@ -2477,6 +2477,31 @@ input:focus-visible {
   text-align: left;
 }
 
+.question-card-picker-modal {
+  max-width: 520px;
+  text-align: center;
+}
+
+.question-card-picker-modal .modal-header {
+  margin-bottom: 20px;
+}
+
+.question-card-picker-modal .modal-question-text {
+  margin-bottom: 10px;
+}
+
+.question-card-picker-hint {
+  margin-bottom: 20px;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.question-card-picker-cancel {
+  width: 100%;
+  margin-top: 16px;
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -2669,6 +2694,48 @@ input:focus-visible {
   font-family: 'Cinzel', serif;
   font-size: 0.95rem;
   font-weight: 700;
+}
+
+.choose-count {
+  color: inherit;
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.btn-card-choose:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+@media (max-width: 420px) {
+  .question-card-picker-modal {
+    padding: 24px 16px;
+  }
+
+  .question-card-picker-modal .modal-header {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .question-card-picker-modal .modal-rule-tag {
+    font-size: 0.64rem;
+  }
+
+  .picker-buttons-row {
+    gap: 7px;
+  }
+
+  .btn-card-choose {
+    padding: 13px 6px;
+  }
+
+  .choose-icon {
+    font-size: 1.8rem;
+  }
+
+  .choose-name {
+    font-size: 0.76rem;
+  }
 }
 
 /* ==========================================================================

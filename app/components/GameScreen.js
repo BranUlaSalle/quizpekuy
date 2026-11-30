@@ -3,6 +3,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import CuyDorado from "./CuyDorado";
 
+const ACERTIJO_OPTIONS = [
+  { tipo: "sol", nombre: "Sol", emoji: "☀️", className: "btn-choose-sol" },
+  { tipo: "rio", nombre: "Río", emoji: "🌊", className: "btn-choose-rio" },
+  { tipo: "montana", nombre: "Montaña", emoji: "⛰️", className: "btn-choose-montana" },
+];
+
 export default function GameScreen({ user, sala, onBackToMenu }) {
   // Phase management:
   // 1. "banner" (5 seconds: "Elija una opción solo cuando sea su turno")
@@ -16,12 +22,14 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   const [roomState, setRoomState] = useState(sala);
   const [players, setPlayers] = useState([]);
 
-  // Active question modal for the player who pressed "Pregunta"
+  // Active question modal for the player who chose the target card
   const [myQuestion, setMyQuestion] = useState(null);
+  const [selectedQuestionCard, setSelectedQuestionCard] = useState(null);
   const [selectedAlt, setSelectedAlt] = useState(null);
   const [answering, setAnswering] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
-  const [showAcertijoPicker, setShowAcertijoPicker] = useState(false);
+  const [answerCorrect, setAnswerCorrect] = useState(false);
+  const [showQuestionCardPicker, setShowQuestionCardPicker] = useState(false);
 
   // Steal confirmation modal for the player attempting to steal
   const [showStealConfirm, setShowStealConfirm] = useState(false);
@@ -154,6 +162,9 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   // Is it current user's turn?
   const isMyTurn = String(roomState.turnoActual) === String(user.id);
   const isCreator = String(roomState.creadorId) === String(user.id);
+  const selectedQuestionCardMeta = ACERTIJO_OPTIONS.find(
+    (option) => option.tipo === selectedQuestionCard
+  );
   const turnActionLocked = !!roomState.preguntaActiva || !!roomState.alertaRobo?.activo;
   const ownQuestionInProgress =
     roomState.preguntaActiva &&
@@ -174,12 +185,27 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   // --------------------------------------------------------------------------
   // ACTION 1: PREGUNTA
   // --------------------------------------------------------------------------
-  async function handlePressPregunta() {
+  function handlePressPregunta() {
     if (!isMyTurn) {
       showToast("⏳ Espera tu turno. Solo puedes pedir pregunta cuando sea tu turno.");
       return;
     }
     if (winner || turnActionLocked || actionLoading || myQuestion) return;
+
+    setShowQuestionCardPicker(true);
+  }
+
+  async function handleSelectQuestionCard(tipoAcertijo) {
+    if (
+      !ACERTIJO_OPTIONS.some((option) => option.tipo === tipoAcertijo) ||
+      !isMyTurn ||
+      winner ||
+      turnActionLocked ||
+      actionLoading ||
+      myQuestion
+    ) {
+      return;
+    }
 
     setActionLoading(true);
     try {
@@ -190,15 +216,18 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           salaId: sala.id,
           userId: user.id,
           action: "PEDIR_PREGUNTA",
+          data: { tipoAcertijo },
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
       setMyQuestion(data.pregunta);
+      setSelectedQuestionCard(data.pregunta.tipoAcertijo || tipoAcertijo);
       setSelectedAlt(null);
       setFeedbackMsg("");
-      setShowAcertijoPicker(false);
+      setAnswerCorrect(false);
+      setShowQuestionCardPicker(false);
       fetchGameState();
     } catch (e) {
       showToast(e.message);
@@ -207,8 +236,8 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
     }
   }
 
-  async function handleAnswerSubmit(altText, index) {
-    if (!myQuestion || answering) return;
+  async function handleAnswerSubmit(index) {
+    if (!myQuestion || !selectedQuestionCard || !isMyTurn || answering) return;
     setAnswering(true);
     setSelectedAlt(index);
 
@@ -230,12 +259,33 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
       if (!res.ok) throw new Error(data.error);
 
       if (data.correcto) {
-        setFeedbackMsg("¡CORRECTO! 🌟 Has respondido bien.");
-        setShowAcertijoPicker(true);
+        const cardName = ACERTIJO_OPTIONS.find(
+          (option) => option.tipo === data.tipoAcertijo
+        )?.nombre;
+        setAnswerCorrect(true);
+        setFeedbackMsg(
+          data.gano
+            ? "¡CORRECTO! 🏆 Completaste las tres fichas y ganaste."
+            : `¡CORRECTO! 🌟 Ganaste la ficha ${cardName || "elegida"}.`
+        );
+        if (data.gano) setWinner(data.ganador);
+        setTimeout(() => {
+          setMyQuestion(null);
+          setSelectedQuestionCard(null);
+          setSelectedAlt(null);
+          setFeedbackMsg("");
+          setAnswerCorrect(false);
+          setAnswering(false);
+          fetchGameState();
+        }, 2200);
       } else {
+        setAnswerCorrect(false);
         setFeedbackMsg("❌ RESPUESTA INCORRECTA. Tu turno ha terminado.");
         setTimeout(() => {
           setMyQuestion(null);
+          setSelectedQuestionCard(null);
+          setSelectedAlt(null);
+          setFeedbackMsg("");
           setAnswering(false);
           fetchGameState();
         }, 2200);
@@ -243,40 +293,6 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
     } catch (e) {
       showToast(e.message);
       setAnswering(false);
-    }
-  }
-
-  async function handlePickAcertijo(tipo) {
-    setActionLoading(true);
-    try {
-      const res = await fetch("/api/rooms/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          salaId: sala.id,
-          userId: user.id,
-          action: "ELEGIR_ACERTIJO",
-          data: { tipoAcertijo: tipo },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      setMyQuestion(null);
-      setShowAcertijoPicker(false);
-      setAnswering(false);
-
-      if (data.gano) {
-        setWinner(data.ganador);
-        showToast("👑 ¡HAS GANADO LA PARTIDA! Has reunido la tríada sagrada: Sol, Río y Montaña.");
-      } else {
-        showToast(`✨ ¡Carta ${tipo.toUpperCase()} añadida a tu inventario!`);
-      }
-      fetchGameState();
-    } catch (e) {
-      showToast(e.message);
-    } finally {
-      setActionLoading(false);
     }
   }
 
@@ -421,7 +437,11 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
 
       setWinner(null);
       setMyQuestion(null);
-      setShowAcertijoPicker(false);
+      setSelectedQuestionCard(null);
+      setSelectedAlt(null);
+      setFeedbackMsg("");
+      setAnswerCorrect(false);
+      setShowQuestionCardPicker(false);
       setShowStealConfirm(false);
       setShowVictimPicker(false);
       setPhase("banner");
@@ -499,6 +519,9 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   // --------------------------------------------------------------------------
   const currentTurnPlayer = players.find((p) => String(p.id) === String(roomState.turnoActual));
   const currentTurnName = currentTurnPlayer ? currentTurnPlayer.nombre.split(" ")[0] : "Explorador";
+  const myCards =
+    players.find((player) => String(player.id) === String(user.id))?.cartas ||
+    { sol: 0, rio: 0, montana: 0 };
 
   return (
     <div className="screen-wrapper fade-in">
@@ -613,23 +636,34 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
             const displayPhoto = (isMe && user.picture) ? user.picture : p.foto;
             const cartas = p.cartas || { sol: 0, rio: 0, montana: 0 };
             const canOpenQuestion =
-              isMe && isTurn && !turnActionLocked && !actionLoading && !myQuestion && !winner;
+              isMe &&
+              isTurn &&
+              !turnActionLocked &&
+              !actionLoading &&
+              !myQuestion &&
+              !showQuestionCardPicker &&
+              !winner;
             const questionInProgress =
               roomState.preguntaActiva &&
               String(roomState.preguntaActiva.jugadorId) === String(p.id);
-            const cardActionLabel = isMe
-              ? canOpenQuestion
-                ? "Tu casilla: toca para abrir la pregunta"
-                : myQuestion || questionInProgress
-                  ? "Tu pregunta está en curso"
-                  : turnActionLocked
-                    ? "Espera a que termine la acción"
-                    : "Espera tu turno"
-              : questionInProgress
-                ? "Respondiendo pregunta"
-                : isTurn
-                  ? "Turno actual"
-                  : "Esperando turno";
+            let cardActionLabel;
+            if (isMe) {
+              if (canOpenQuestion) {
+                cardActionLabel = "Tu casilla: toca y elige una ficha";
+              } else if (showQuestionCardPicker) {
+                cardActionLabel = "Elige la ficha para tu pregunta";
+              } else if (myQuestion || questionInProgress) {
+                cardActionLabel = "Tu pregunta está en curso";
+              } else if (turnActionLocked) {
+                cardActionLabel = "Espera a que termine la acción";
+              } else {
+                cardActionLabel = "Espera tu turno";
+              }
+            } else if (questionInProgress) {
+              cardActionLabel = "Respondiendo pregunta";
+            } else {
+              cardActionLabel = isTurn ? "Turno actual" : "Esperando turno";
+            }
 
             return (
               <button
@@ -708,7 +742,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                   <span>Termina la acción actual antes de abrir otra.</span>
                 ) : (
                   <span className="hint-highlight">
-                    🎯 Toca tu recuadro para abrir la pregunta o roba una carta de otro explorador.
+                    🎯 Toca tu recuadro, elige Sol, Río o Montaña y responde la pregunta.
                   </span>
                 )
               ) : (
@@ -729,7 +763,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                     {isMyTurn
                       ? myQuestion || ownQuestionInProgress
                         ? "Tu pregunta está abierta en pantalla"
-                        : "Abre la pregunta tocando tu recuadro"
+                        : "Elige Sol, Río o Montaña antes de responder"
                       : "Se activa al llegar tu turno"}
                   </span>
                 </div>
@@ -753,13 +787,59 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
           </div>
         )}
 
+        {/* Elegir la ficha antes de generar la pregunta */}
+        {showQuestionCardPicker && !myQuestion && (
+          <div className="modal-backdrop fade-in">
+            <div className="question-modal-card question-card-picker-modal">
+              <div className="modal-header">
+                <span className="modal-badge-number">ELIGE TU FICHA</span>
+                <span className="modal-rule-tag">Antes de ver la pregunta</span>
+              </div>
+
+              <h2 className="modal-question-text">¿Por cuál ficha quieres responder?</h2>
+              <p className="question-card-picker-hint">
+                Si aciertas, sumarás la ficha que elijas a tu colección.
+              </p>
+
+              <div className="picker-buttons-row">
+                {ACERTIJO_OPTIONS.map((option) => (
+                  <button
+                    key={option.tipo}
+                    type="button"
+                    className={`btn-card-choose ${option.className}`}
+                    onClick={() => handleSelectQuestionCard(option.tipo)}
+                    disabled={actionLoading}
+                  >
+                    <span className="choose-icon">{option.emoji}</span>
+                    <span className="choose-name">{option.nombre}</span>
+                    <span className="choose-count">
+                      Tienes {myCards[option.tipo] || 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="secondary-back-btn question-card-picker-cancel"
+                onClick={() => setShowQuestionCardPicker(false)}
+                disabled={actionLoading}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* MODAL 1: PREGUNTA ACTIVA CON 4 ALTERNATIVAS (Solo para quien la pidió) */}
         {myQuestion && (
           <div className="modal-backdrop fade-in">
             <div className="question-modal-card">
               <div className="modal-header">
                 <span className="modal-badge-number">PREGUNTA #{myQuestion.numero}</span>
-                <span className="modal-rule-tag">Solo visible para ti</span>
+                <span className="modal-rule-tag">
+                  {selectedQuestionCardMeta?.emoji} Ficha {selectedQuestionCardMeta?.nombre}
+                </span>
               </div>
 
               <h2 className="modal-question-text">{myQuestion.texto}</h2>
@@ -774,8 +854,8 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                       key={idx}
                       type="button"
                       className={`alt-option-btn ${isSelected ? "alt-selected" : ""}`}
-                      onClick={() => handleAnswerSubmit(alt, idx)}
-                      disabled={answering}
+                      onClick={() => handleAnswerSubmit(idx)}
+                      disabled={answering || !isMyTurn}
                     >
                       <span className="alt-letter">{letter}</span>
                       <span className="alt-text">{alt}</span>
@@ -786,49 +866,8 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
 
               {/* Feedback text */}
               {feedbackMsg && (
-                <div className={`answer-feedback ${showAcertijoPicker ? "feedback-success" : "feedback-error"}`}>
+                <div className={`answer-feedback ${answerCorrect ? "feedback-success" : "feedback-error"}`}>
                   <span>{feedbackMsg}</span>
-                </div>
-              )}
-
-              {/* PICK ACERTIJO: Sol, Río o Montaña */}
-              {showAcertijoPicker && (
-                <div className="acertijo-picker-box fade-in">
-                  <h3 className="picker-title">¿Qué carta acertijo eliges para tu inventario?</h3>
-                  <p className="picker-hint">
-                    Recuerda: Para ganar necesitas 1 de cada tipo (Sol, Río y Montaña). ¡No ganas con repetidos!
-                  </p>
-                  <div className="picker-buttons-row">
-                    <button
-                      type="button"
-                      className="btn-card-choose btn-choose-sol"
-                      onClick={() => handlePickAcertijo("sol")}
-                      disabled={actionLoading}
-                    >
-                      <span className="choose-icon">☀️</span>
-                      <span className="choose-name">Sol</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn-card-choose btn-choose-rio"
-                      onClick={() => handlePickAcertijo("rio")}
-                      disabled={actionLoading}
-                    >
-                      <span className="choose-icon">🌊</span>
-                      <span className="choose-name">Río</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn-card-choose btn-choose-montana"
-                      onClick={() => handlePickAcertijo("montana")}
-                      disabled={actionLoading}
-                    >
-                      <span className="choose-icon">⛰️</span>
-                      <span className="choose-name">Montaña</span>
-                    </button>
-                  </div>
                 </div>
               )}
             </div>
