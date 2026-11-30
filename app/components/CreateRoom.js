@@ -1,16 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { categoryPresentation, getCategoryPresentation } from "../lib/categoryPresentation";
+import CategorySticker from "./CategorySticker";
 import CuyDorado from "./CuyDorado";
 
 const PRESET_OPTIONS = [10, 25, 30, 40, 50];
-
-const CATEGORIAS_LISTA = [
-  { id: "cultura_peruana", nombre: "Cultura Peruana", emoji: "🇵🇪", desc: "Historia, tradiciones y gastronomía" },
-  { id: "doble_sentido", nombre: "Doble sentido", emoji: "😏🔥", desc: "Humor pícaro y preguntas capciosas" },
-  { id: "cotidiano", nombre: "Cotidiano", emoji: "☕", desc: "Sentido común y vida diaria" },
-  { id: "animales", nombre: "Animales", emoji: "🐾", desc: "Fauna, récords y curiosidades" },
-];
 
 export default function CreateRoom({ user, onRoomCreated, onBack }) {
   const [selectedCount, setSelectedCount] = useState(25); // Default is 25 as requested
@@ -87,7 +82,7 @@ export default function CreateRoom({ user, onRoomCreated, onBack }) {
     }
   }
 
-  const catObj = CATEGORIAS_LISTA.find(c => c.id === (createdSala?.categoria || selectedCategory));
+  const category = getCategoryPresentation(createdSala?.categoria || selectedCategory);
 
   // Room created confirmation view
   if (createdSala) {
@@ -120,8 +115,9 @@ export default function CreateRoom({ user, onRoomCreated, onBack }) {
           <div className="room-specs-list">
             <div className="spec-item">
               <span className="spec-label">Categoría:</span>
-              <span className="spec-val" style={{ color: "var(--gold-accent)" }}>
-                {catObj?.emoji} {catObj?.nombre}
+              <span className="spec-val category-label">
+                {category && <CategorySticker category={category} />}
+                {category?.name}
               </span>
             </div>
             <div className="spec-item">
@@ -154,66 +150,75 @@ export default function CreateRoom({ user, onRoomCreated, onBack }) {
           <div className="cuy-badge" style={{ margin: "0 auto 12px" }}>
             <CuyDorado size={48} />
           </div>
-          <h1 className="config-title">CREAR NUEVA SALA</h1>
-          <p className="config-subtitle">
-            Personaliza tu partida de quiz con el Cuy Dorado
-          </p>
+          <h1 className="config-title">Crear sala</h1>
+          <p className="config-subtitle">Elige una temática y cuántas preguntas jugarán.</p>
         </div>
 
         <div className="config-body">
           {/* Categoría de Preguntas */}
           <div className="section-title-row" style={{ marginTop: "6px" }}>
-            <span className="section-title">Temática de preguntas</span>
+            <span className="section-title" id="category-heading">Temática de preguntas</span>
           </div>
 
-          <div className="category-select-grid">
-            {CATEGORIAS_LISTA.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className={`category-pill ${selectedCategory === cat.id ? "cat-selected" : ""}`}
-                onClick={() => setSelectedCategory(cat.id)}
-              >
-                <span className="cat-emoji">{cat.emoji}</span>
-                <div className="cat-texts">
-                  <span className="cat-name">{cat.nombre}</span>
-                  <span className="cat-desc">{cat.desc}</span>
-                </div>
-              </button>
-            ))}
+          <div className="category-select-grid" role="group" aria-labelledby="category-heading">
+            {categoryPresentation.map((option) => {
+              const selected = selectedCategory === option.id;
+
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  className="category-pill"
+                  data-category={option.id}
+                  aria-pressed={selected}
+                  onClick={() => setSelectedCategory(option.id)}
+                >
+                  <span className="cat-art">
+                    <CategorySticker category={option} size={80} animated={selected} />
+                  </span>
+                  <span className="cat-texts">
+                    <span className="cat-name">{option.name}</span>
+                    <span className="cat-desc">{option.description}</span>
+                  </span>
+                  <span className="cat-check" aria-hidden="true">{selected && "✓"}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="welcome-divider" style={{ margin: "16px 0 14px" }}></div>
 
           {/* Cantidad de preguntas */}
           <div className="section-title-row">
-            <span className="section-title">Cantidad de preguntas</span>
+            <span className="section-title" id="question-count-heading">Cantidad de preguntas</span>
             <span className="current-count-badge">{selectedCount} preguntas</span>
           </div>
 
           {/* Presets Grid */}
-          <div className="presets-grid">
+          <div className="presets-grid" role="group" aria-labelledby="question-count-heading">
             {PRESET_OPTIONS.map((num) => (
               <button
                 key={num}
                 type="button"
-                className={`preset-pill ${!isCustom && selectedCount === num ? "preset-selected" : ""}`}
+                className="preset-pill"
+                aria-pressed={!isCustom && selectedCount === num}
                 onClick={() => handleSelectPreset(num)}
               >
-                <span>{num} preguntas {num === 25 ? "(Por defecto)" : ""}</span>
+                <span>{num} preguntas</span>
               </button>
             ))}
 
             {/* Custom Option */}
             <button
               type="button"
-              className={`preset-pill ${isCustom ? "preset-selected" : ""}`}
+              className="preset-pill"
+              aria-pressed={isCustom}
               onClick={() => {
                 setIsCustom(true);
                 if (!customValue) setCustomValue(String(selectedCount));
               }}
             >
-              <span>Personalizado (1 a 50)</span>
+              <span>Personalizado</span>
             </button>
           </div>
 

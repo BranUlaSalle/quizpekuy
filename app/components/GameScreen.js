@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { getCategoryPresentation } from "../lib/categoryPresentation";
 import { primerNombre } from "../lib/primerNombre";
+import CategorySticker from "./CategorySticker";
 import CuyDorado from "./CuyDorado";
 
 export default function GameScreen({ user, sala, onBackToMenu }) {
@@ -565,6 +567,7 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
   // --------------------------------------------------------------------------
   const currentTurnPlayer = players.find((p) => p.id === roomState.turnoActual);
   const currentTurnName = currentTurnPlayer ? primerNombre(currentTurnPlayer.nombre) : "Explorador";
+  const category = getCategoryPresentation(roomState.categoria);
 
   return (
     <div className="screen-wrapper fade-in">
@@ -575,8 +578,9 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
             <CuyDorado size={38} />
             <div>
               <span className="game-room-code">SALA #{roomState.codigo}</span>
-              <span className="game-category-tag">
-                {roomState.categoria ? roomState.categoria.replace("_", " ").toUpperCase() : "QUIZPEKUY"}
+              <span className="game-category-tag category-label">
+                {category && <CategorySticker category={category} />}
+                {category?.name || roomState.categoria?.replace("_", " ") || "Quizpekuy"}
               </span>
             </div>
           </div>

@@ -1,15 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { categoryPresentation, getCategoryPresentation } from "../lib/categoryPresentation";
 import { primerNombre } from "../lib/primerNombre";
+import CategorySticker from "./CategorySticker";
 import CuyDorado from "./CuyDorado";
-
-const CATEGORIAS_MAP = {
-  cultura_peruana: { nombre: "Cultura Peruana", emoji: "🇵🇪" },
-  doble_sentido: { nombre: "Doble sentido", emoji: "😏🔥" },
-  cotidiano: { nombre: "Cotidiano", emoji: "☕" },
-  animales: { nombre: "Animales", emoji: "🐾" },
-};
 
 export default function Lobby({ user, sala, onStartGame, onBack }) {
   const [players, setPlayers] = useState([]);
@@ -94,7 +89,7 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
     };
   });
 
-  const catMeta = CATEGORIAS_MAP[roomInfo.categoria] || CATEGORIAS_MAP.cultura_peruana;
+  const category = getCategoryPresentation(roomInfo.categoria) || categoryPresentation[0];
   const isCreator = (roomInfo.creadorId === user.id) || (sala.creadorId === user.id);
   const turnNumberFor = (playerId) => turnOrderIds.indexOf(playerId);
   const canStart = players.length >= 2 && turnOrderIds.length === players.length;
@@ -115,8 +110,9 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
             <div className="lobby-titles">
               <h1 className="lobby-main-title">SALA DE ESPERA</h1>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
-                <span className="lobby-room-badge">
-                  {catMeta.emoji} {catMeta.nombre}
+                <span className="lobby-room-badge category-label">
+                  <CategorySticker category={category} />
+                  {category.name}
                 </span>
                 <span className="lobby-room-badge" style={{ background: "#25180e", color: "var(--text-dim)" }}>
                   {roomInfo.cantidadPreguntas || sala.cantidadPreguntas} preguntas
