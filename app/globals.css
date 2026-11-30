@@ -104,16 +104,138 @@ html, body {
    ========================================================================== */
 .login-card-container {
   width: 100%;
-  max-width: 420px;
+  max-width: 880px;
   display: flex;
   justify-content: center;
+}
+
+.login-split-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(280px, 0.95fr) minmax(360px, 1.05fr);
+  align-items: stretch;
+  border: 1px solid var(--border-copper);
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--bg-card);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    0 0 45px rgba(214, 135, 28, 0.09),
+    inset 0 1px 0 rgba(242, 186, 76, 0.12);
+}
+
+.login-brand-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 560px;
+  padding: 44px 38px;
+  text-align: center;
+  overflow: hidden;
+  border-right: 1px solid var(--border-copper);
+  background:
+    radial-gradient(circle at 50% 32%, rgba(242, 186, 76, 0.16), transparent 28%),
+    linear-gradient(145deg, rgba(74, 45, 24, 0.34), rgba(14, 9, 5, 0.1)),
+    #120b06;
+}
+
+.login-brand-panel::before,
+.login-brand-panel::after {
+  content: "";
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-color: rgba(230, 163, 55, 0.24);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.login-brand-panel::before {
+  top: 18px;
+  left: 18px;
+  border-width: 1px 0 0 1px;
+}
+
+.login-brand-panel::after {
+  right: 18px;
+  bottom: 18px;
+  border-width: 0 1px 1px 0;
+}
+
+.brand-orb {
+  width: 176px;
+  height: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(230, 163, 55, 0.38);
+  background:
+    radial-gradient(circle, rgba(242, 186, 76, 0.16), rgba(242, 186, 76, 0.03) 56%, transparent 57%);
+  box-shadow:
+    0 0 45px rgba(214, 135, 28, 0.16),
+    inset 0 0 30px rgba(242, 186, 76, 0.05);
+}
+
+.brand-kicker {
+  margin-bottom: 8px;
+  color: var(--gold-accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+.login-brand-panel h2 {
+  max-width: 300px;
+  font-family: "Cinzel", serif;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  line-height: 1.12;
+  letter-spacing: 0.5px;
+}
+
+.brand-copy {
+  max-width: 300px;
+  margin-top: 14px;
+  color: var(--text-dim);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.brand-features {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 30px;
+}
+
+.brand-features span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  border-right: 1px solid rgba(230, 163, 55, 0.16);
+}
+
+.brand-features span:last-child {
+  border-right: none;
+}
+
+.brand-features b {
+  color: var(--gold-light);
+  font-family: "Cinzel", serif;
+  font-size: 1.05rem;
 }
 
 .login-card {
   width: 100%;
   background: var(--bg-card);
-  border: 1px solid var(--border-copper);
-  border-radius: 18px;
+  border: none;
+  border-radius: 0;
   padding: 38px 32px 32px;
   text-align: center;
   box-shadow: 
@@ -1916,6 +2038,105 @@ html, body {
   background: linear-gradient(135deg, #35200f 0%, #201207 100%);
   transform: translateY(-2px);
   box-shadow: 0 0 30px rgba(242, 186, 76, 0.5);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgba(242, 186, 76, 0.45);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .main-viewport {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .login-card-container {
+    max-width: 440px;
+  }
+
+  .login-split-card {
+    display: block;
+  }
+
+  .login-brand-panel {
+    min-height: 0;
+    padding: 20px 24px 18px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-copper);
+  }
+
+  .brand-orb {
+    width: 82px;
+    height: 82px;
+    margin-bottom: 10px;
+  }
+
+  .brand-orb svg {
+    width: 68px;
+    height: 68px;
+  }
+
+  .login-brand-panel h2 {
+    font-size: 1.35rem;
+  }
+
+  .brand-copy,
+  .brand-features {
+    display: none;
+  }
+
+  .brand-kicker {
+    margin-bottom: 5px;
+  }
+
+  .login-card {
+    padding: 28px 24px 24px;
+  }
+
+  .login-header-row {
+    margin-bottom: 14px;
+  }
+
+  .login-toggle-prompt {
+    margin-bottom: 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .main-viewport {
+    padding: 12px;
+  }
+
+  .login-card-container,
+  .login-split-card {
+    min-height: calc(100vh - 24px);
+  }
+
+  .login-split-card {
+    border-radius: 16px;
+  }
+
+  .login-brand-panel {
+    display: none;
+  }
+
+  .login-card {
+    min-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .welcome-actions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-card,
+  .login-card {
+    border-radius: 14px;
+  }
 }
 
 .btn-active-glow.btn-robar {
