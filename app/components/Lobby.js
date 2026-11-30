@@ -111,23 +111,29 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
           <div className="lobby-brand">
             <CuyDorado size={44} />
             <div className="lobby-titles">
+              <p className="lobby-eyebrow">QUIZPEKUY · MULTIJUGADOR</p>
               <h1 className="lobby-main-title">SALA DE ESPERA</h1>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
+              <div className="lobby-room-badges">
                 <span className="lobby-room-badge">
                   {catMeta.emoji} {catMeta.nombre}
                 </span>
-                <span className="lobby-room-badge" style={{ background: "#25180e", color: "var(--text-dim)" }}>
+                <span className="lobby-room-badge lobby-question-badge">
                   {roomInfo.cantidadPreguntas || sala.cantidadPreguntas} preguntas
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="lobby-code-pill" onClick={() => handleCopy(roomInfo.codigo)}>
+          <button
+            type="button"
+            className="lobby-code-pill"
+            onClick={() => handleCopy(roomInfo.codigo)}
+            aria-label={copied ? "Código copiado" : `Copiar código de sala ${roomInfo.codigo}`}
+          >
             <span className="code-pill-label">CÓDIGO:</span>
             <span className="code-pill-number">{roomInfo.codigo}</span>
-            <span className="code-pill-copy">{copied ? "✓ Copiado" : "📋"}</span>
-          </div>
+            <span className="code-pill-copy">{copied ? "✓ Copiado" : "Copiar"}</span>
+          </button>
         </div>
 
         {/* Player Count & Instructions */}
@@ -135,7 +141,7 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
           <div className="status-indicator">
             <span className="status-dot-pulse"></span>
             <span className="status-text">
-              Jugadores conectados: <strong>{players.length} / 4</strong>
+              <strong>{players.length} de 4</strong> jugadores conectados
             </span>
           </div>
           <span className="status-hint">
@@ -145,6 +151,14 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
               ? "Asigna el orden tocando Turno junto a cada jugador."
               : `Esperando que el anfitrión (${roomInfo.creadorNombre || "el anfitrión"}) inicie la partida...`}
           </span>
+        </div>
+
+        <div className="lobby-section-heading">
+          <div>
+            <p className="lobby-section-kicker">LA PARTIDA</p>
+            <h2>Jugadores en la sala</h2>
+          </div>
+          <span className="lobby-section-count">{players.length}/4</span>
         </div>
 
         {/* 4 Players Slots Grid */}
@@ -172,10 +186,11 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
                 key={slotNumber}
                 className={`player-card-slot ${player ? "slot-occupied" : "slot-waiting"}`}
               >
-                <div className="slot-badge-number">Slot {slotNumber}</div>
+                <div className="slot-badge-number">PUESTO {String(slotNumber).padStart(2, "0")}</div>
                 {player && isCreator && (
                   <button
                     type="button"
+                    className={`turn-order-btn ${turnNumberFor(player.id) >= 0 ? "turn-order-selected" : ""}`}
                     aria-pressed={turnNumberFor(player.id) >= 0}
                     title={turnNumberFor(player.id) >= 0 ? "Quitar del orden" : "Asignar siguiente turno"}
                     onClick={() => setTurnOrderIds((current) =>
@@ -183,13 +198,12 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
                         ? current.filter((id) => id !== player.id)
                         : [...current, player.id]
                     )}
-                    style={{ position: "absolute", top: "34px", right: "12px", padding: "5px 10px", borderRadius: "8px", border: "1px solid var(--gold-accent)", background: turnNumberFor(player.id) >= 0 ? "rgba(242, 186, 76, 0.22)" : "#25180e", color: "var(--gold-primary)", cursor: "pointer" }}
                   >
                     {turnNumberFor(player.id) >= 0 ? `Turno ${turnNumberFor(player.id) + 1}` : "Turno"}
                   </button>
                 )}
                 {player && !isCreator && turnNumberFor(player.id) >= 0 && (
-                  <span className="slot-badge-number" style={{ left: "12px", right: "auto" }}>Turno {turnNumberFor(player.id) + 1}</span>
+                  <span className="turn-order-label">Turno {turnNumberFor(player.id) + 1}</span>
                 )}
 
                 {player ? (
@@ -219,15 +233,18 @@ export default function Lobby({ user, sala, onStartGame, onBack }) {
                     <h3 className="player-display-name" title={displayName}>
                       {displayName}
                     </h3>
-
+                    <span className="player-connection-state">
+                      <span className="player-connection-dot"></span>
+                      {player.id === (roomInfo.creadorId || sala.creadorId) ? "Anfitrión · Conectado" : "Conectado"}
+                    </span>
                   </div>
                 ) : (
                   <div className="empty-slot-content">
                     <div className="empty-slot-icon">
                       <span>+</span>
                     </div>
-                    <p className="empty-slot-label">Esperando explorador {slotNumber}...</p>
-                    <p className="empty-slot-sub">Código: {roomInfo.codigo}</p>
+                    <p className="empty-slot-label">Espacio disponible</p>
+                    <p className="empty-slot-sub">Invita a otro jugador</p>
                   </div>
                 )}
               </div>
