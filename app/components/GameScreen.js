@@ -674,9 +674,12 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                 disabled={!canOpenQuestion}
                 aria-label={isMe ? cardActionLabel : `${rawName}: ${cardActionLabel}`}
               >
-                {/* Player Name ON TOP of circle as requested */}
-                <span className="player-roster-name" title={rawName}>
-                  {firstName} {isMe ? "(Tú)" : ""}
+                <span className="player-roster-heading">
+                  <span className="player-roster-name" title={rawName}>{firstName}</span>
+                  <span className="player-roster-tags">
+                    {isMe && <span className="player-you-tag">Tú</span>}
+                    {isTurn && <span className="player-turn-tag" aria-label="Turno actual">⚡</span>}
+                  </span>
                 </span>
 
                 {/* Profile Circle */}
@@ -693,8 +696,6 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                       <CuyDorado size={36} />
                     </div>
                   )}
-
-                  {isTurn && <span className="turn-crown-tag">⚡</span>}
                 </div>
 
                 {/* Acertijo Cards Acquired (Sol, Río, Montaña) */}
@@ -725,7 +726,10 @@ export default function GameScreen({ user, sala, onBackToMenu }) {
                     ? "¡Tríada completa! 🏆"
                     : `${(cartas.sol > 0 ? 1 : 0) + (cartas.rio > 0 ? 1 : 0) + (cartas.montana > 0 ? 1 : 0)} / 3 tipos`}
                 </span>
-                <span className="player-turn-action">{cardActionLabel}</span>
+                <span className="player-turn-action">
+                  {canOpenQuestion && <span aria-hidden="true">📜 </span>}
+                  {cardActionLabel}
+                </span>
               </button>
             );
           })}

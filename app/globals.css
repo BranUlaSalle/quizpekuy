@@ -2041,11 +2041,11 @@ html, body {
 }
 
 /* ==========================================================================
-   PLAYERS HORIZONTAL ROSTER (Circle with name on top and cards below)
+   PLAYER BOARD (2x2 cards)
    ========================================================================== */
 .players-horizontal-roster {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 26px;
 }
@@ -2100,13 +2100,21 @@ html, body {
   border-color: var(--border-copper-glow);
 }
 
-/* Name ON TOP of circle as requested */
+.player-roster-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
 .player-roster-name {
   font-family: 'Cinzel', serif;
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-main);
-  margin-bottom: 8px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2117,9 +2125,43 @@ html, body {
   color: var(--gold-primary);
 }
 
+.player-roster-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.player-you-tag,
+.player-turn-tag {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.player-you-tag {
+  background: rgba(242, 186, 76, 0.14);
+  border: 1px solid var(--border-copper-glow);
+  color: var(--gold-light);
+  text-transform: uppercase;
+}
+
+.player-turn-tag {
+  background: var(--gold-primary);
+  color: #1a1003;
+  box-shadow: 0 0 8px rgba(242, 186, 76, 0.55);
+}
+
 .player-circle-avatar-wrapper {
   position: relative;
   display: inline-block;
+  align-self: center;
   margin-bottom: 10px;
 }
 
@@ -2148,25 +2190,10 @@ html, body {
   justify-content: center;
 }
 
-.turn-crown-tag {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  background: var(--gold-primary);
-  color: #1a1003;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  box-shadow: 0 0 8px rgba(242, 186, 76, 0.8);
-}
-
 /* Acertijo Cards (Sol, Río, Montaña) */
 .player-cards-row {
   display: flex;
+  justify-content: center;
   gap: 5px;
   margin-bottom: 6px;
 }
@@ -2220,6 +2247,7 @@ html, body {
 .triad-progress-text {
   font-size: 0.7rem;
   color: var(--text-dim);
+  text-align: center;
 }
 
 .player-turn-action {
@@ -2228,6 +2256,7 @@ html, body {
   color: var(--text-muted);
   font-size: 0.68rem;
   line-height: 1.35;
+  text-align: center;
 }
 
 .item-active-turn .player-turn-action {
